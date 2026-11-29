@@ -199,13 +199,13 @@ const KINDS={
  house:{route:'houses',title:'Houses',noun:'houses',sub:/^(Bond|Metal)$/,parts:[['VAYLEN FAMILIES','Vaylen',[['HOLY LINEAGES','Holy Lineage'],['FAMILIES OF CENTRAL','Family of Central']]],['FERRAN HOUSES','Ferran',[['GREAT HOUSES','Great House']]]]},
  system:{route:'systems',title:'Bonds & Systems',tab:'Systems',noun:'entries',sub:/^(Element|Type)$/,parts:[['ELEMENTAL BONDS','Elemental',[['THE FIVE LINEAGES','The Five Lineages'],['HOW BONDS WORK','How Bonds Work'],['CHAMPIONS & CROWNS','Champions & Crowns']]],['FERRAN TRADITIONS','Ferran',[['FERRAN GIFTS','Ferran Gifts']]],['BEYOND THE BONDS','Beyond',[['OTHER POWERS','Other Powers']]]]},
  faction:{route:'factions',title:'Factions',noun:'factions',sub:/^Type$/,parts:[['VAYLEN FACTIONS','Vaylen',[['GOVERNMENT & MILITARY','Government & Military'],['INSTITUTIONS & FAITH','Institutions & Faith']]],['FERRAN FACTIONS','Ferran',[['ORGANIZATIONS & FAITH','Organizations & Faith']]],['IN THE SHADOWS','Shadow',[['SHADOW ORGANIZATIONS','Shadow Organizations']]]]}};
-KINDS.place={route:'places',title:'Places',noun:'places',sub:/^Type$/,parts:[['VAYLENA','Vaylen',[['CITIES & TOWNS','Cities & Towns'],['FORTS & OUTPOSTS','Forts & Outposts'],['WILDS & REGIONS','Wilds & Regions']]],['THE CITY OF VALYON','Valyon',[['DISTRICTS','Districts'],['LANDMARKS OF CENTRAL','Landmarks of Central']]],['FERRENA','Ferran',[['CITIES & HOLDS','Cities & Holds'],['WILDS & REGIONS','Wilds & Regions']]],['BEYOND THE MAPS','Beyond',[['UNCHARTED','Uncharted'],['LOST TO HISTORY','Lost to History']]]]};
+KINDS.place={route:'places',title:'Places',noun:'places',sub:/^Type$/,parts:[['VAYLENA','Vaylen',[['CITIES & TOWNS','Cities & Towns'],['FORTS & OUTPOSTS','Forts & Outposts'],['WILDS & REGIONS','Wilds & Regions']]],['THE CITY OF VALYON','Valyon',[['DISTRICTS','Districts'],['LANDMARKS OF CENTRAL','Landmarks of Central'],['LANDMARKS OF ESTEREN','Landmarks of Esteren']]],['FERRENA','Ferran',[['CITIES & HOLDS','Cities & Holds'],['WILDS & REGIONS','Wilds & Regions']]],['BEYOND THE MAPS','Beyond',[['UNCHARTED','Uncharted'],['LOST TO HISTORY','Lost to History']]]]};
 const KIND_ORDER=['house','faction','system','place'];
 /* Map images. Pin positions are pixels on the original art (w × h); a city map opens from the place of the same name. */
 const MAPS={world:{src:'img/map-world.jpg',w:3072,h:3072,title:'Vaelena'},valyon:{src:'img/map-valyon.jpg',w:3072,h:2886,title:'Valyon',parent:'world'}};
 /* District maps: each a cut of the Valyon map. Pins on them use Valyon map pixels; ox/oy is where the cut starts, k its scale (2 for a 2× render). */
-[['central','Central',1110,995,730,740],['westallum','Westallum',500,610,780,1230],['norcereth','Norcereth',760,560,1180,700],['the-veil','The Veil',1810,780,450,420],['esteren','Esteren',1740,620,720,1440],['soutesra','Soutesra',600,1500,1500,820]]
-  .forEach(([k,t,ox,oy,w,h])=>MAPS[k]={src:'img/map-'+k+'.jpg',w,h,ox,oy,k:1,title:t,parent:'valyon',district:true});
+[['central','Central',1110,995,730,740,2],['westallum','Westallum',500,610,780,1230,1],['norcereth','Norcereth',760,560,1180,700,1],['the-veil','The Veil',1810,780,450,420,1],['esteren','Esteren',1740,620,720,1440,2],['soutesra','Soutesra',600,1500,1500,820,2]]
+  .forEach(([k,t,ox,oy,w,h,z])=>MAPS[k]={src:'img/map-'+k+'.jpg',w:w*z,h:h*z,ox,oy,k:z,title:t,parent:'valyon',district:true});
 const mx=(M,x)=>(x-(M.ox||0))*(M.k||1), my=(M,y)=>(y-(M.oy||0))*(M.k||1);
 const subMap=e=>{const k=slugify(e.headline); return MAPS[k]&&MAPS[k].parent?k:null};
 /* Place names that are also ordinary words in other entries; they don't become links. */
@@ -652,13 +652,19 @@ function initAtlas(){
       const d=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y), mid=(p,q)=>({x:(p.x+q.x)/2-r.left,y:(p.y+q.y)/2-r.top});
       const m0=mid(b[0],b[1]), m1=mid(a[0],a[1]); const s=Math.min(Math.max(start.s*d(a[0],a[1])/Math.max(1,d(b[0],b[1])),minS()),maxS()); const k=s/start.s;
       AV.s=s; AV.x=m1.x-(m0.x-start.x)*k; AV.y=m1.y-(m0.y-start.y)*k; apply() } });
+  let lastTap={id:null,t:0};
   const up=ev=>{ pts.delete(ev.pointerId); box.classList.remove('drag');
     if(!moved&&!pts.size){ const pin=document.elementFromPoint(ev.clientX,ev.clientY); const p=pin&&pin.closest('.pin');
+      // a second tap on the same pin within a moment opens that place's own map, if it has one
+      if(p){ const now=Date.now(), id=p.dataset.pin;
+        if(lastTap.id===id&&now-lastTap.t<380){ const e=CUR.entries.find(x=>x.id===id), sm=e&&subMap(e);
+          if(sm){ lastTap={id:null,t:0}; location.hash='#atlas/'+sm; return } }
+        lastTap={id,t:now} } else lastTap={id:null,t:0}
       AV.sel=p?p.dataset.pin:null; box.querySelectorAll('.pin').forEach(q=>q.classList.toggle('on',q.dataset.pin===AV.sel)); document.getElementById('pincard').innerHTML=pinCard() }
     start=pts.size?{x:AV.x,y:AV.y,s:AV.s,pts:new Map(pts)}:null };
   box.addEventListener('pointerup',up); box.addEventListener('pointercancel',up);
   box.addEventListener('wheel',ev=>{ ev.preventDefault(); const r=box.getBoundingClientRect(); zoomAt(Math.exp(-ev.deltaY*0.0015),ev.clientX-r.left,ev.clientY-r.top) },{passive:false});
-  box.addEventListener('dblclick',ev=>{ const r=box.getBoundingClientRect(); zoomAt(2,ev.clientX-r.left,ev.clientY-r.top) });
+  box.addEventListener('dblclick',ev=>{ const p=ev.target.closest&&ev.target.closest('.pin'), e=p&&CUR.entries.find(x=>x.id===p.dataset.pin); if(e&&subMap(e)) return; const r=box.getBoundingClientRect(); zoomAt(2,ev.clientX-r.left,ev.clientY-r.top) });
   box.querySelectorAll('.zoomer button').forEach(b=>b.addEventListener('click',()=>{ const f=+b.dataset.zoom; if(!f){ AV.s=fit(); apply() } else zoomAt(f,W()/2,H()/2) }));
 }
 function viewSettings(){
