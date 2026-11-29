@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F3E9D2" id="themec">
 <title>The Vaelena Codex</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
@@ -57,7 +58,7 @@
 .t-tidewater{--bg:#E7EEF0;--card:#F6FAFB;--ink:#14262E;--muted:#4C626B;--accent:#1F5A73;--rule:#2C7590;--line:#AFC4CB;--on:#F6FAFB}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "EB Garamond",Georgia,serif;overflow-x:clip}
-#app{min-height:100vh;background:var(--bg);color:var(--ink)}
+#app{min-height:100vh;background:var(--bg);color:var(--ink);padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
 .wrap{max-width:640px;margin:0 auto;padding:0 18px 64px;border-inline:6px double var(--accent);min-height:100vh}
 @media(max-width:660px){.wrap{border-inline-width:0;padding:0 16px 64px}}
 .top{position:sticky;top:0;z-index:5;background:var(--bg);display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
@@ -92,6 +93,33 @@ h2{font-family:Cinzel,serif;font-size:14px;letter-spacing:.12em;color:var(--acce
 /* Atlas: one pan-and-zoom map; pins are Place entries and follow the same reveals. */
 .atlas{position:relative;height:min(68vh,760px);min-height:340px;margin-top:12px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#3d5560;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
 .atlas.drag{cursor:grabbing}
+/* full screen: the map covers the whole screen, with the marker card floating at the bottom */
+.atlas.full{position:fixed;top:0;left:0;right:0;height:100vh;height:100lvh;min-height:0;margin:0;border:0;border-radius:0;z-index:60}
+html:has(body.atlas-full),body.atlas-full{overflow:hidden;background:#3d5560 !important}
+/* the map runs under the browser's own bars; keep the card and buttons clear of them */
+@supports (height:100lvh){
+ .atlas.full .fcard{bottom:calc(10px + env(safe-area-inset-bottom) + 100lvh - 100dvh)}
+}
+.atlas.full .zoomer{top:calc(10px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right))}
+.atlas .fcard{display:none}
+.atlas.full .fcard{display:block;position:absolute;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:2;max-width:560px;margin:0 auto;cursor:auto}
+.atlas.full .fcard .pincard{margin:0;box-shadow:0 2px 10px rgba(0,0,0,.45)}
+.atlas.full .fcard>p.muted{display:none}
+.atlas.full .fcard{left:calc(10px + env(safe-area-inset-left));right:calc(10px + env(safe-area-inset-right))}
+/* phone on its side: a short, wide screen. The map takes the screen height, the card moves to the
+   bottom-left corner so it covers less of the map, and the zoom buttons tighten up. */
+@media (orientation:landscape) and (max-height:560px){
+ .atlas{height:calc(100vh - 24px);height:calc(100dvh - 24px);min-height:0}
+ .atlas.full{height:100vh;height:100lvh}
+ .atlas .zoomer{gap:5px}
+ .atlas .zoomer button{width:36px;height:36px;font-size:16px}
+ .atlas.full .fcard{right:auto;width:min(340px,46vw);max-height:calc(100dvh - 20px - env(safe-area-inset-bottom));overflow:auto;margin:0}
+ .atlas.full .fcard .pincard{padding:10px 12px}
+ .atlas.full .fcard .pincard h3{font-size:16px}
+ .atlas.full .fcard .pincard p{margin:2px 0 6px !important;font-size:14px}
+ .atlas.full .fcard .btn{padding:6px 10px;font-size:11px}
+}
+.atlas.full .fcard .fx{float:right;margin:-4px -4px 0 8px;width:30px;height:30px;border-radius:999px;border:1px solid var(--line);background:none;color:inherit;font:700 15px Cinzel,serif;cursor:pointer}
 .atlas .layer{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
 .atlas .layer img{display:block;width:100%;height:auto;pointer-events:none;-webkit-user-drag:none}
 .pin{position:absolute;width:34px;height:34px;margin:-17px 0 0 -17px;padding:0;border:0;background:none;cursor:pointer;transform:scale(calc(1/var(--s,1)));display:grid;place-items:center}
@@ -580,12 +608,16 @@ function section(e,s){
    ${items.length?items.map(i=>`<div class="item ${i.kind==='subhead'?'sub':''} ${dm()&&!s.dm&&!R(i.id)?'dim':''}">${s.dm?'':chk(i.id,'this line')}${i.kind==='bullet'?'<span class="bul" aria-hidden="true">◆</span>':''}<div class="txt">${dm()&&editMode?editable(i.id,i.text,i.orig,i.added):dm()&&!s.dm?(()=>{const sp=splitItem(i.text,s.heading);return md(sp.short)+warn(sp.short)+detailRow(i.id,sp,i.sub,'line')})():md(i.text)+warn(i.text+' '+i.sub.join(' '))+(i.sub.length?`<ul>${i.sub.map(x=>`<li>${md(x)}</li>`).join('')}</ul>`:'')}</div></div>`).join(''):'<p class="empty" style="padding:8px 0">Nothing revealed yet.</p>'}${dm()&&editMode?`<p><button class="btn" data-act="add-line" data-id="${esc(s.id)}">+ ADD LINE</button></p>`:''}`:''}</div>`;
 }
 /* The map art carries no place names: names come only from revealed Place entries, shown by default. */
-let AV={map:'world',s:0,x:0,y:0,sel:null,names:true,focus:null};
+let AV={map:'world',s:0,x:0,y:0,sel:null,names:true,focus:null,full:false};
 const placesOn=m=>CUR.entries.filter(e=>e.kind==='place'&&e.at&&e.at.map===m&&entryVisible(e));
 function pinHtml(e,M){
   const city=!!subMap(e);
   return `<button class="pin ${city?'city':''} ${/^Landmarks/.test(e.group||'')?'small':''} ${dm()&&!R(e.id)?'dim':''} ${AV.sel===e.id?'on':''}" style="left:${mx(M,e.at.x)/M.w*100}%;top:${my(M,e.at.y)/M.h*100}%" data-pin="${esc(e.id)}" aria-label="${esc(e.headline)}${dm()&&!R(e.id)?' (hidden from players)':''}"><i></i><b>${esc(e.headline)}</b></button>`;
 }
+// browser bars take the map's colour in full screen, the page's colour otherwise
+function fullChrome(on){ const m=document.getElementById('themec'); if(m) m.content=on?'#3d5560':(getComputedStyle(app).getPropertyValue('--bg').trim()||'#F3E9D2') }
+function fullCard(){ const c=pinCard(); return AV.sel?c.replace(/^(<div class="card pincard[^"]*">)/,'$1<button class="fx" data-unsel aria-label="Close">✕</button>'):c }
+const setCards=()=>{ const a=document.getElementById('pincard'), b=document.getElementById('fcard'); if(a) a.innerHTML=pinCard(); if(b) b.innerHTML=fullCard() };
 function pinCard(){
   const e=AV.sel&&byId[AV.sel]; if(!e||!entryVisible(e)) return `<p class="muted small">Tap a marker to see the place. Drag to move around; pinch, scroll or use + and − to zoom.</p>`;
   const tf=e.facts.find(f=>f.label==='Type'&&(dm()||R(f.id)));
@@ -608,8 +640,8 @@ function viewAtlas(key){
   const up=M.parent?(M.parent==='world'?'#atlas':'#atlas/'+M.parent):'#home';
   return `${top(up)}<h1 style="margin-top:18px">${M.parent?esc(M.title):'The Atlas'}</h1><div class="rule"></div><div class="rule2"></div>
   ${M.parent?`<p class="muted small" style="margin:8px 0 0">${M.district?'A district of Valyon.':'The capital city.'} <a href="${up}">Back to ${M.parent==='world'?'the continent':esc(MAPS[M.parent].title)}</a></p>`:''}
-  <div class="atlas ${AV.names?'names':''}" id="atlas" data-map="${key}" aria-label="Map of ${esc(M.title)}"><div class="layer" id="layer" style="width:${M.w}px"><img src="${M.src}" alt="Map of ${esc(M.title)}" width="${M.w}" height="${M.h}" draggable="false">${pins.map(e=>pinHtml(e,M)).join('')}</div>
-   <div class="zoomer"><button data-zoom="1.5" aria-label="Zoom in">+</button><button data-zoom="0.667" aria-label="Zoom out">−</button><button data-zoom="0" aria-label="Fit the whole map">⤢</button></div></div>
+  <div class="atlas ${AV.names?'names':''} ${AV.full?'full':''}" id="atlas" data-map="${key}" aria-label="Map of ${esc(M.title)}"><div class="layer" id="layer" style="width:${M.w}px"><img src="${M.src}" alt="Map of ${esc(M.title)}" width="${M.w}" height="${M.h}" draggable="false">${pins.map(e=>pinHtml(e,M)).join('')}</div>
+   <div class="zoomer"><button data-zoom="1.5" aria-label="Zoom in">+</button><button data-zoom="0.667" aria-label="Zoom out">−</button><button data-zoom="0" aria-label="Fit the whole map">⤢</button><button data-full aria-label="${AV.full?'Exit full screen':'Full screen'}" aria-pressed="${AV.full}">${AV.full?'✕':'⛶'}</button></div><div class="fcard" id="fcard">${fullCard()}</div></div>
   <div class="mapbar"><button class="btn ${AV.names?'solid':''}" data-act="map-names" aria-pressed="${AV.names}">${AV.names?'✓ ':''}SHOW NAMES</button><a class="btn" href="#places">ALL PLACES</a>${dm()?`<span class="muted small">${pins.filter(e=>R(e.id)).length} of ${pins.length} markers revealed</span>`:''}</div>
   <div id="pincard">${pinCard()}</div>
   ${unpinned.length?`<h2>◆ NOT YET ON THE MAP</h2>${unpinned.map(rowFor).join('')}`:''}
@@ -631,19 +663,24 @@ function initAtlas(){
   const box=document.getElementById('atlas'), layer=document.getElementById('layer'); if(!box) return;
   const M=MAPS[box.dataset.map];
   const W=()=>box.clientWidth, H=()=>box.clientHeight;
-  const fit=()=>Math.min(W()/M.w,H()/M.h);
-  const minS=()=>fit()*0.9, maxS=()=>Math.max(fit()*8,1.6);
+  // full screen fills the screen edge to edge (zoom out to see the whole map); otherwise the whole map shows
+  const contain=()=>Math.min(W()/M.w,H()/M.h), fit=()=>AV.full?Math.max(W()/M.w,H()/M.h):contain();
+  const minS=()=>contain()*0.9, maxS=()=>Math.max(contain()*8,1.6);
   const clamp=()=>{ AV.s=Math.min(Math.max(AV.s,minS()),maxS());
     const mw=M.w*AV.s, mh=M.h*AV.s;
     AV.x=mw<=W()?(W()-mw)/2:Math.min(0,Math.max(W()-mw,AV.x));
     AV.y=mh<=H()?(H()-mh)/2:Math.min(0,Math.max(H()-mh,AV.y)) };
-  const apply=()=>{ clamp(); layer.style.transform=`translate(${AV.x}px,${AV.y}px) scale(${AV.s})`; layer.style.setProperty('--s',AV.s); box.classList.toggle('near',AV.s>fit()*4.5) };
+  const apply=()=>{ const w=W(), h=H();
+    // the box changed size (full screen, rotation): keep the same spot in the middle, and stay fitted if it was
+    if(box.__w&&(box.__w!==w||box.__h!==h)){ const cx=(box.__w/2-AV.x)/AV.s, cy=(box.__h/2-AV.y)/AV.s; if(box.__fit) AV.s=fit(); AV.x=w/2-cx*AV.s; AV.y=h/2-cy*AV.s }
+    box.__w=w; box.__h=h;
+    clamp(); layer.style.transform=`translate(${AV.x}px,${AV.y}px) scale(${AV.s})`; layer.style.setProperty('--s',AV.s); box.classList.toggle('near',AV.s>contain()*4.5); box.__fit=Math.abs(AV.s-fit())<1e-6 };
   const zoomAt=(f,px,py)=>{ const s0=AV.s; AV.s=Math.min(Math.max(s0*f,minS()),maxS()); const k=AV.s/s0; AV.x=px-(px-AV.x)*k; AV.y=py-(py-AV.y)*k; apply() };
   const centerOn=(x,y,s)=>{ AV.s=s; AV.x=W()/2-x*s; AV.y=H()/2-y*s; apply() };
-  if(AV.focus){ const f=byId[AV.focus]; if(f&&f.at&&f.at.map===box.dataset.map){ AV.sel=f.id; centerOn(mx(M,f.at.x),my(M,f.at.y),Math.max(fit()*2.6,0.5)); document.getElementById('pincard').innerHTML=pinCard(); box.querySelectorAll('.pin').forEach(p=>p.classList.toggle('on',p.dataset.pin===AV.sel)) } AV.focus=null }
+  if(AV.focus){ const f=byId[AV.focus]; if(f&&f.at&&f.at.map===box.dataset.map){ AV.sel=f.id; centerOn(mx(M,f.at.x),my(M,f.at.y),Math.max(fit()*2.6,0.5)); setCards(); box.querySelectorAll('.pin').forEach(p=>p.classList.toggle('on',p.dataset.pin===AV.sel)) } AV.focus=null }
   if(!AV.s) AV.s=fit(); apply();
   const pts=new Map(); let start=null, moved=false;
-  box.addEventListener('pointerdown',ev=>{ if(ev.target.closest('.zoomer')) return; box.setPointerCapture(ev.pointerId); pts.set(ev.pointerId,{x:ev.clientX,y:ev.clientY}); moved=false;
+  box.addEventListener('pointerdown',ev=>{ if(ev.target.closest('.zoomer')||ev.target.closest('.fcard')) return; box.setPointerCapture(ev.pointerId); pts.set(ev.pointerId,{x:ev.clientX,y:ev.clientY}); moved=false;
     start={x:AV.x,y:AV.y,s:AV.s,pts:new Map(pts)}; box.classList.add('drag') });
   box.addEventListener('pointermove',ev=>{ if(!pts.has(ev.pointerId)||!start) return; pts.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});
     const r=box.getBoundingClientRect(), a=[...pts.values()], b=[...start.pts.values()];
@@ -660,12 +697,23 @@ function initAtlas(){
         if(lastTap.id===id&&now-lastTap.t<380){ const e=CUR.entries.find(x=>x.id===id), sm=e&&subMap(e);
           if(sm){ lastTap={id:null,t:0}; location.hash='#atlas/'+sm; return } }
         lastTap={id,t:now} } else lastTap={id:null,t:0}
-      AV.sel=p?p.dataset.pin:null; box.querySelectorAll('.pin').forEach(q=>q.classList.toggle('on',q.dataset.pin===AV.sel)); document.getElementById('pincard').innerHTML=pinCard() }
+      AV.sel=p?p.dataset.pin:null; box.querySelectorAll('.pin').forEach(q=>q.classList.toggle('on',q.dataset.pin===AV.sel)); setCards() }
     start=pts.size?{x:AV.x,y:AV.y,s:AV.s,pts:new Map(pts)}:null };
   box.addEventListener('pointerup',up); box.addEventListener('pointercancel',up);
   box.addEventListener('wheel',ev=>{ ev.preventDefault(); const r=box.getBoundingClientRect(); zoomAt(Math.exp(-ev.deltaY*0.0015),ev.clientX-r.left,ev.clientY-r.top) },{passive:false});
   box.addEventListener('dblclick',ev=>{ const p=ev.target.closest&&ev.target.closest('.pin'), e=p&&CUR.entries.find(x=>x.id===p.dataset.pin); if(e&&subMap(e)) return; const r=box.getBoundingClientRect(); zoomAt(2,ev.clientX-r.left,ev.clientY-r.top) });
-  box.querySelectorAll('.zoomer button').forEach(b=>b.addEventListener('click',()=>{ const f=+b.dataset.zoom; if(!f){ AV.s=fit(); apply() } else zoomAt(f,W()/2,H()/2) }));
+  box.querySelectorAll('.zoomer button[data-zoom]').forEach(b=>b.addEventListener('click',()=>{ const f=+b.dataset.zoom; if(!f){ AV.s=AV.full&&Math.abs(AV.s-fit())<1e-6?contain():fit(); apply() } else zoomAt(f,W()/2,H()/2) }));
+  // full screen: keep the same spot of the map in the middle, at the same zoom
+  const setFull=on=>{
+    AV.full=on; box.classList.toggle('full',on); document.body.classList.toggle('atlas-full',on); fullChrome(on);
+    const fb=box.querySelector('[data-full]'); fb.textContent=on?'✕':'⛶'; fb.setAttribute('aria-label',on?'Exit full screen':'Full screen'); fb.setAttribute('aria-pressed',on);
+    apply() };
+  box.querySelector('[data-full]').addEventListener('click',()=>setFull(!AV.full));
+  box.querySelector('.fcard').addEventListener('click',ev=>{ if(ev.target.closest('[data-unsel]')){ AV.sel=null; box.querySelectorAll('.pin').forEach(q=>q.classList.remove('on')); setCards() } });
+  document.body.classList.toggle('atlas-full',AV.full); fullChrome(AV.full);
+  if(window.__atlasEsc!==true){ window.__atlasEsc=true; addEventListener('keydown',ev=>{ if(ev.key==='Escape'&&AV.full){ const b=document.querySelector('#atlas [data-full]'); if(b) b.click() } }) }
+  if(!window.__atlasRs){ window.__atlasRs=true; addEventListener('resize',()=>{ const b=document.getElementById('atlas'); if(b&&b.__apply) b.__apply() }) }
+  box.__apply=apply;
 }
 function viewSettings(){
   if(!canDM) return `${top('#home')}<p class="empty">Settings are for the DM.</p>`;
@@ -709,6 +757,7 @@ function render(){
   const ed=document.getElementById('ed'); if(ed&&dv!=null){ ed.value=dv; if(f==='ed') ed.focus() }
   if(f==='sq'){const i=document.getElementById('sq'); i.focus(); i.setSelectionRange(i.value.length,i.value.length)}
   if(f==='q'){const i=document.getElementById('q'); i.focus(); i.setSelectionRange(i.value.length,i.value.length)}
+  if(!document.getElementById('atlas')){ document.body.classList.remove('atlas-full'); fullChrome(false) }
   initAtlas();
 }
 
